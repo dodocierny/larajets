@@ -1,0 +1,98 @@
+# Users of the logged-in user's company; only a company admin creates
+# and updates them. Needs the demo users: `docker compose exec app php
+# artisan db:seed`. Every run creates a user with a unique e-mail and
+# deactivates it at the end; users are never deleted.
+
+### Login as the demo company admin
+# @name loginCompanyAdmin
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+    "email": "{{companyAdminEmail}}",
+    "password": "{{demoPassword}}",
+    "deviceName": "http-client"
+}
+
+> {%
+    client.test("login ok", function () {
+        client.assert(response.status === 200, "expected 200, got " + response.status);
+    });
+    client.global.set("token", response.body.data.token);
+%}
+
+### Create a user
+# @name createUser
+POST {{host}}/api/v1/users
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "name": "Flow User",
+    "email": "user-{{$timestamp}}@flow.larajets.test",
+    "password": "{{demoPassword}}",
+    "companyRoles": ["project-creator", "user"]
+}
+
+> {%
+    client.test("user created", function () {
+        client.assert(response.status === 201, "expected 201, got " + response.status);
+        client.assert(response.body.data.companyRoles.length === 2, "expected two roles");
+    });
+    client.global.set("userId", response.body.data.id);
+%}
+
+### Read the user
+# @name getUser
+GET {{host}}/api/v1/users/{{userId}}
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("user readable", function () {
+        client.assert(response.status === 200, "expected 200, got " + response.status);
+        client.assert(response.body.data.id === client.global.get("userId"), "expected the created user");
+    });
+%}
+
+### List users
+# @name listUsers
+GET {{host}}/api/v1/users?search=flow&isActive=true&sort=-name&page=1&perPage=10
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("users listed with pagination", function () {
+        client.assert(response.status === 200, "expected 200, got " + response.status);
+        client.assert(response.body.data[0].id === client.global.get("userId"), "expected the newest user first");
+        client.assert(response.body.metadata.pagination.perPage === 10, "expected perPage 10");
+    });
+%}
+
+### Update and deactivate the user
+# @name updateUser
+PUT {{host}}/api/v1/users/{{userId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "name": "Flow User retired",
+    "isActive": false,
+    "companyRoles": ["user"]
+}
+
+> {%
+    client.test("user updated", function () {
+        client.assert(response.status === 200, "expected 200, got " + response.status);
+        client.assert(response.body.data.isActive === false, "expected a deactivated user");
+    });
+%}
+
+### Logout
+# @name logout
+POST {{host}}/api/v1/auth/logout
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("logout ok", function () {
+        client.assert(response.status === 200, "expected 200, got " + response.status);
+    });
+%}

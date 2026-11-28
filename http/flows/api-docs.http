@@ -1,0 +1,46 @@
+# API documentation access. Needs the demo users: `docker compose exec
+# app php artisan db:seed`. The demo company admin holds the
+# `api-doc-viewer` role and reads the contract the page at /docs/
+# renders.
+
+### Login as the demo company admin
+# @name loginCompanyAdmin
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+    "email": "{{companyAdminEmail}}",
+    "password": "{{demoPassword}}",
+    "deviceName": "http-client"
+}
+
+> {%
+    client.test("login ok", function () {
+        client.assert(response.status === 200, "expected 200, got " + response.status);
+        client.assert(response.body.data.user.companyRoles.includes("api-doc-viewer"), "expected the api-doc-viewer role");
+    });
+    client.global.set("token", response.body.data.token);
+%}
+
+### Read the API contract
+# @name getApiContract
+GET {{host}}/api/v1/docs/openapi
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("contract readable", function () {
+        client.assert(response.status === 200, "expected 200, got " + response.status);
+        client.assert(response.body.data.openapi === "3.0.3", "expected an OpenAPI 3.0.3 document");
+    });
+%}
+
+### Logout
+# @name logout
+POST {{host}}/api/v1/auth/logout
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("logout ok", function () {
+        client.assert(response.status === 200, "expected 200, got " + response.status);
+    });
+%}

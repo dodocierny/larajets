@@ -1,0 +1,143 @@
+# Token authentication. Needs the demo users: `docker compose exec app
+# php artisan db:seed`. Login answers a per-device token; every other
+# endpoint takes it as a Bearer token.
+
+### Login as the demo company admin
+# @name login
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+    "email": "{{companyAdminEmail}}",
+    "password": "{{demoPassword}}",
+    "deviceName": "http-client"
+}
+
+> {%
+    client.test("login answers a token", function () {
+        client.assert(response.status === 200, "expected 200, got " + response.status);
+        client.assert(response.body.data.token.length > 0, "expected a token");
+        client.assert(response.body.data.user.companyRoles.includes("company-admin"), "expected the company-admin role");
+    });
+    client.global.set("token", response.body.data.token);
+%}
+
+### Read the current user
+# @name me
+GET {{host}}/api/v1/auth/me
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("current user readable", function () {
+        client.assert(response.status === 200, "expected 200, got " + response.status);
+        client.assert(response.body.data.user.companyId !== null, "expected a company id");
+        client.assert(response.body.data.company.name.length > 0, "expected the company");
+    });
+%}
+
+### Change the own locale
+# @name changeLocale
+PUT {{host}}/api/v1/auth/me/locale
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "locale": "sk"
+}
+
+> {%
+    client.test("locale changed", function () {
+        client.assert(response.status === 200, "expected 200, got " + response.status);
+        client.assert(response.body.data.locale === "sk", "expected sk, got " + response.body.data.locale);
+    });
+%}
+
+### Violations come in the locale of the user
+# @name violationsInSlovak
+PUT {{host}}/api/v1/auth/me/locale
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "locale": "de"
+}
+
+> {%
+    client.test("violation in Slovak", function () {
+        client.assert(response.status === 422, "expected 422, got " + response.status);
+        client.assert(response.body.error.violations[0].message === "Vybraná hodnota nie je povolená.", "expected the Slovak message, got " + response.body.error.violations[0].message);
+    });
+%}
+
+### Restore the locale
+# @name restoreLocale
+PUT {{host}}/api/v1/auth/me/locale
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "locale": "en"
+}
+
+> {%
+    client.test("locale restored", function () {
+        client.assert(response.status === 200, "expected 200, got " + response.status);
+    });
+%}
+
+### A password change needs the current password
+# @name changePasswordWrongCurrent
+PUT {{host}}/api/v1/auth/me/password
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "currentPassword": "not-the-password",
+    "newPassword": "another-password"
+}
+
+> {%
+    client.test("wrong current password rejected", function () {
+        client.assert(response.status === 422, "expected 422, got " + response.status);
+        client.assert(response.body.error.violations[0].field === "currentPassword", "expected a currentPassword violation");
+    });
+%}
+
+### Wrong password is rejected
+# @name loginWrongPassword
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+    "email": "{{companyAdminEmail}}",
+    "password": "not-the-password"
+}
+
+> {%
+    client.test("wrong password rejected", function () {
+        client.assert(response.status === 401, "expected 401, got " + response.status);
+        client.assert(response.body.error.code === "INVALID_CREDENTIALS", "expected INVALID_CREDENTIALS, got " + response.body.error.code);
+    });
+%}
+
+### Logout revokes the token
+# @name logout
+POST {{host}}/api/v1/auth/logout
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("logout ok", function () {
+        client.assert(response.status === 200, "expected 200, got " + response.status);
+    });
+%}
+
+### The revoked token no longer works
+# @name meAfterLogout
+GET {{host}}/api/v1/auth/me
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("revoked token rejected", function () {
+        client.assert(response.status === 401, "expected 401, got " + response.status);
+    });
+%}

@@ -11,6 +11,8 @@ parameters:
         - database/
         - routes/
         - tests/
+    scanFiles:
+        - _ide_helper_models.php
     exceptions:
         check:
             missingCheckedExceptionInThrows: true

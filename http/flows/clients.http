@@ -1,0 +1,110 @@
+# Clients of the logged-in user's company. Needs the demo users:
+# `docker compose exec app php artisan db:seed`. Clients are never
+# deleted: an update with "isActive": false retires one.
+
+### Login as the demo company admin
+# @name loginCompanyAdmin
+POST {{host}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+    "email": "{{companyAdminEmail}}",
+    "password": "{{demoPassword}}",
+    "deviceName": "http-client"
+}
+
+> {%
+    client.test("login ok", function () {
+        client.assert(response.status === 200, "expected 200, got " + response.status);
+    });
+    client.global.set("token", response.body.data.token);
+%}
+
+### Create a client
+# @name createClient
+POST {{host}}/api/v1/clients
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "name": "Flow Client {{$timestamp}}",
+    "contactPerson": "Jane Contact",
+    "email": "jane@client.test",
+    "phone": "+421 900 000 000",
+    "note": "Created by the clients flow."
+}
+
+> {%
+    client.test("client created", function () {
+        client.assert(response.status === 201, "expected 201, got " + response.status);
+        client.assert(response.body.data.isActive === true, "expected an active client");
+    });
+    client.global.set("clientId", response.body.data.id);
+%}
+
+### Read the client
+# @name getClient
+GET {{host}}/api/v1/clients/{{clientId}}
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("client readable", function () {
+        client.assert(response.status === 200, "expected 200, got " + response.status);
+        client.assert(response.body.data.id === client.global.get("clientId"), "expected the created client");
+    });
+%}
+
+### List clients
+# @name listClients
+GET {{host}}/api/v1/clients?search=Flow&isActive=true&sort=-name&page=1&perPage=10
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("clients listed with pagination", function () {
+        client.assert(response.status === 200, "expected 200, got " + response.status);
+        client.assert(response.body.data.length > 0, "expected at least one client");
+        client.assert(response.body.metadata.pagination.perPage === 10, "expected perPage 10");
+    });
+%}
+
+### Update and retire the client
+# @name updateClient
+PUT {{host}}/api/v1/clients/{{clientId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+    "name": "Flow Client retired",
+    "isActive": false
+}
+
+> {%
+    client.test("client updated", function () {
+        client.assert(response.status === 200, "expected 200, got " + response.status);
+        client.assert(response.body.data.isActive === false, "expected a retired client");
+        client.assert(response.body.data.contactPerson === null, "expected the omitted field cleared");
+    });
+%}
+
+### An unknown client is not found
+# @name getUnknownClient
+GET {{host}}/api/v1/clients/01HZZZZZZZZZZZZZZZZZZZZZZZ
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("unknown client not found", function () {
+        client.assert(response.status === 404, "expected 404, got " + response.status);
+        client.assert(response.body.error.code === "CLIENT_NOT_FOUND", "expected CLIENT_NOT_FOUND, got " + response.body.error.code);
+    });
+%}
+
+### Logout
+# @name logout
+POST {{host}}/api/v1/auth/logout
+Authorization: Bearer {{token}}
+
+> {%
+    client.test("logout ok", function () {
+        client.assert(response.status === 200, "expected 200, got " + response.status);
+    });
+%}

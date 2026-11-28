@@ -2,14 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Tests\Application\Api\Common\Transport;
+namespace Tests\Application\Api\Common\Transport\Exception;
 
+use App\Api\Common\Transport\Exception\ApiExceptionRenderer;
+use App\Auth\Exception\PasswordTooShortException;
+use App\User\Exception\UserWithoutCompanyRoleException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
 use Tests\TestCase;
 
-class ApiExceptionRenderingTest extends TestCase
+class ApiExceptionRendererTest extends TestCase
 {
     public function testUnknownRouteAnswersNotFoundEnvelope(): void
     {
@@ -54,7 +57,7 @@ class ApiExceptionRenderingTest extends TestCase
                 'code' => 'VALIDATION_FAILED',
                 'message' => 'Validation failed.',
                 'violations' => [
-                    ['field' => 'name', 'message' => 'The name field is required.'],
+                    ['field' => 'name', 'message' => 'This value is required.'],
                 ],
             ],
             'metadata' => ['status' => 'error'],
@@ -89,5 +92,22 @@ class ApiExceptionRenderingTest extends TestCase
             ],
             'metadata' => ['status' => 'error'],
         ]);
+    }
+
+    public function testABrokenDomainRuleAnswersValidationFailedWithoutAField(): void
+    {
+        $renderer = $this->app->make(ApiExceptionRenderer::class);
+
+        foreach ([new PasswordTooShortException(8), new UserWithoutCompanyRoleException()] as $exception) {
+            $response = $renderer->renderThrowable($exception);
+
+            self::assertSame(422, $response->getStatusCode());
+            self::assertStringContainsString('"code":"VALIDATION_FAILED"', (string) $response->getContent());
+        }
+
+        self::assertStringContainsString(
+            '"violations":[{"message":"Must be at least 8 characters long."}]',
+            (string) $renderer->renderThrowable(new PasswordTooShortException(8))->getContent(),
+        );
     }
 }

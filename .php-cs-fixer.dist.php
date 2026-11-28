@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 $finder = (new PhpCsFixer\Finder())
     ->in(__DIR__)
-    ->exclude(['vendor', 'storage', 'bootstrap/cache']);
+    ->exclude(['vendor', 'storage', 'bootstrap/cache'])
+    ->notPath('_ide_helper_models.php');
 
 $standardRules = [
     '@Symfony' => true,

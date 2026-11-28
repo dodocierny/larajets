@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Larajets API documentation</title>
+    <style>
+        :root {
+            color-scheme: light dark;
+            --bg: #f4f5f7;
+            --panel: #ffffff;
+            --text: #1c2430;
+            --muted: #5b6676;
+            --border: #d5dae1;
+            --accent: #2457d6;
+            --accent-text: #ffffff;
+            --danger: #b3261e;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #12161c;
+                --panel: #1b212a;
+                --text: #e6eaf0;
+                --muted: #9aa5b4;
+                --border: #303946;
+                --accent: #6b93f5;
+                --accent-text: #0c1220;
+                --danger: #f2b8b5;
+            }
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            color: var(--text);
+        }
+
+        [hidden] { display: none !important; }
+
+        #gate {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background: var(--bg);
+        }
+
+        .panel {
+            width: 100%;
+            max-width: 360px;
+            padding: 28px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+        }
+
+        h1 { margin: 0 0 4px; font-size: 20px; }
+        .panel > p { margin: 0 0 20px; color: var(--muted); font-size: 14px; }
+        label { display: block; margin: 14px 0 6px; font-size: 13px; color: var(--muted); }
+
+        input {
+            width: 100%;
+            padding: 10px 12px;
+            font: inherit;
+            color: inherit;
+            background: transparent;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+        }
+
+        input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+        button {
+            padding: 10px 14px;
+            font: inherit;
+            font-weight: 600;
+            color: var(--accent-text);
+            background: var(--accent);
+            border: 0;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        button:disabled { opacity: .6; cursor: default; }
+        #login button { width: 100%; margin-top: 20px; }
+        #message { min-height: 20px; margin: 14px 0 0; font-size: 14px; color: var(--danger); }
+
+        #logout {
+            position: fixed;
+            right: 16px;
+            bottom: 16px;
+            z-index: 1000;
+            padding: 8px 12px;
+            font-size: 13px;
+        }
+
+        #docs { display: block; }
+    </style>
+</head>
+<body>
+<main id="gate" hidden>
+    <div class="panel">
+        <h1>Larajets API</h1>
+        <p>Log in to read the documentation.</p>
+        <form id="login">
+            <label for="email">E-mail</label>
+            <input id="email" name="email" type="email" autocomplete="username" required>
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+            <button type="submit">Log in</button>
+        </form>
+        <p id="message" role="alert"></p>
+    </div>
+</main>
+<div id="docs" hidden></div>
+<button id="logout" type="button" hidden>Log out</button>
+
+<script type="module">
+    const API = '/api/v1';
+    const TOKEN_KEY = 'larajets.docs.token';
+    const MESSAGES = {
+        INVALID_CREDENTIALS: 'The e-mail and password do not match an account.',
+        USER_INACTIVE: 'This account is deactivated.',
+        TOO_MANY_REQUESTS: 'Too many attempts. Try again in a minute.',
+        VALIDATION_FAILED: 'Enter a valid e-mail and a password.',
+        FORBIDDEN: 'This account has no access to the API documentation. Ask for the "api-doc-viewer" role.',
+        UNAUTHENTICATED: 'The login expired. Log in again.',
+    };
+    const FALLBACK_MESSAGE = 'The documentation could not be loaded. Try again.';
+
+    const gate = document.getElementById('gate');
+    const docs = document.getElementById('docs');
+    const form = document.getElementById('login');
+    const message = document.getElementById('message');
+    const logout = document.getElementById('logout');
+    const submit = form.querySelector('button');
+
+    const token = () => sessionStorage.getItem(TOKEN_KEY);
+
+    async function call(method, path, body) {
+        const headers = { Accept: 'application/json' };
+        if (token()) headers.Authorization = 'Bearer ' + token();
+        if (body) headers['Content-Type'] = 'application/json';
+
+        const response = await fetch(API + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+        const envelope = await response.json();
+
+        if (envelope.error) throw envelope.error;
+
+        return envelope.data;
+    }
+
+    function showGate(errorCode, keepLogout) {
+        docs.hidden = true;
+        gate.hidden = false;
+        logout.hidden = !keepLogout;
+        message.textContent = errorCode ? (MESSAGES[errorCode] ?? FALLBACK_MESSAGE) : '';
+    }
+
+    async function showDocs() {
+        let contract;
+
+        try {
+            contract = await call('GET', '/docs/openapi');
+        } catch (error) {
+            const forbidden = error.code === 'FORBIDDEN';
+            if (!forbidden) sessionStorage.removeItem(TOKEN_KEY);
+            showGate(error.code ?? 'UNKNOWN', forbidden);
+
+            return;
+        }
+
+        gate.hidden = true;
+        docs.hidden = false;
+        logout.hidden = false;
+
+        const { init } = await import('./redoc.standalone.js');
+        init(contract, { disableTelemetry: true }, docs);
+    }
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        submit.disabled = true;
+        message.textContent = '';
+
+        try {
+            const data = await call('POST', '/auth/login', {
+                email: form.email.value,
+                password: form.password.value,
+                deviceName: 'api-docs',
+            });
+            sessionStorage.setItem(TOKEN_KEY, data.token);
+            form.reset();
+            await showDocs();
+        } catch (error) {
+            showGate(error.code ?? 'UNKNOWN', false);
+        } finally {
+            submit.disabled = false;
+        }
+    });
+
+    logout.addEventListener('click', async () => {
+        try {
+            await call('POST', '/auth/logout');
+        } catch (error) {
+            // The token is dropped locally either way.
+        }
+        sessionStorage.removeItem(TOKEN_KEY);
+        location.reload();
+    });
+
+    if (token()) {
+        await showDocs();
+    } else {
+        showGate();
+    }
+</script>
+</body>
+</html>

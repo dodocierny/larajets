@@ -10,14 +10,21 @@ readonly class ApiResponseMetadata implements \JsonSerializable
 {
     public function __construct(
         public ApiStatus $status,
+        public ?ApiResponsePagination $pagination = null,
     ) {
     }
 
     /**
-     * @return array{status: string}
+     * @return array{status: string, pagination?: ApiResponsePagination}
      */
     public function jsonSerialize(): array
     {
-        return ['status' => $this->status->value];
+        $metadata = ['status' => $this->status->value];
+
+        if ($this->pagination instanceof ApiResponsePagination) {
+            $metadata['pagination'] = $this->pagination;
+        }
+
+        return $metadata;
     }
 }

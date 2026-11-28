@@ -39,12 +39,28 @@ working HTTPS. `make cert-generate` replaces it.
 | `make docker-ps` / `docker-logs` / `docker-shell` | inspect |
 | `make show-config` | URLs and database credentials |
 | `make project-code-review` | the full QA gate |
-| `make project-tests` | PHPUnit only |
+| `make project-tests` | PHPUnit only; `FILTER=ClientControllerTest` runs one class or method |
+| `make project-http-flows` | the `.http` flows against the running stack; `FLOW=clients` runs one |
+| `make project-ide-helper` | regenerate `_ide_helper_models.php` and the `@mixin` docblocks of the models; needs the database up and migrated |
 | `make project-rector-fix`, `make project-csfixer-fix` | apply Rector, apply code style |
 | `make queue-restart` / `queue-logs` | the worker does not reload code on its own |
 
 One-off commands: `docker compose exec app php artisan …`,
 `docker compose exec app composer …`.
+
+**What gets a Make target.** The Makefile manages the project, not
+the application. A target is one of three kinds:
+
+- **environment:** containers, certificates, the local setup
+  (`docker-up`, `queue-restart`, `show-config`);
+- **procedure:** several steps whose order and options matter
+  (`init`, `reset`, `project-code-review`, `project-tests`);
+- **fixed tool run:** a development tool everyone must run with the
+  same flags (`project-phpstan`, `project-ide-helper`,
+  `project-http-flows`).
+
+A thin alias of one application command (`migrate`, `db:seed`, a
+generator) does not get a target; it is typed as a one-off command.
 
 ## Env files
 
@@ -56,6 +72,9 @@ One-off commands: `docker compose exec app php artisan …`,
 - Database credentials use Laravel's names (`DB_DATABASE`,
   `DB_USERNAME`, `DB_PASSWORD`); `compose.yaml` reads the same
   variables for the MariaDB container.
+
+- `RAY_HOST=host.docker.internal` lets `ray()` calls in the container
+  reach the Ray desktop app on the host.
 
 ## Databases
 
@@ -89,12 +108,18 @@ PHPUnit is the contract.
 - Secrets go to `http/http-client.private.env.json`, which is not
   committed.
 
-Run in PhpStorm: open the file, pick `local`, run. Without an IDE:
+- Flows other than `status` log in as a demo user. `docker compose
+  exec app php artisan db:seed` creates them once (it does nothing
+  when they exist): superadmin `superadmin@larajets.test` and the
+  admin of "Demo Company" `admin@demo.larajets.test`, both with the
+  password `password`. The demo admin also has the `api-doc-viewer`
+  role, so both can log in at `/docs/`. A first real superadmin is
+  created with
+  `php artisan app:superadmin:create <email> <name>`.
 
-```bash
-docker run --rm -v $(pwd)/http:/workdir jetbrains/intellij-http-client \
-    -D --env-file http-client.env.json --env local flows/status.http
-```
+Run in PhpStorm: open the file, pick `local`, run. Without an IDE:
+`make project-http-flows`, or one flow with
+`make project-http-flows FLOW=status`.
 
 ## Laravel Boost (MCP server for AI agents)
 

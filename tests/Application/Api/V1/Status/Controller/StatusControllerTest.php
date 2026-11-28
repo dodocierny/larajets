@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\Application\Api\V1\Status;
+namespace Tests\Application\Api\V1\Status\Controller;
 
 use Tests\TestCase;
 

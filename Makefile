@@ -9,6 +9,12 @@ APP_TTY  := docker compose exec app
 # remove it explicitly.
 PHP_IMAGE := larajets-php
 
+# Narrow a run: `make project-tests FILTER=ClientControllerTest`, `make project-http-flows FLOW=clients`.
+FILTER ?=
+FLOW   ?=
+
+HTTP_CLIENT := docker run --rm -v "$(CURDIR)/http:/workdir" jetbrains/intellij-http-client -D --env-file http-client.env.json --env local
+
 CERT_DIR  := docker/nginx/certs
 CERT_FILE := $(CERT_DIR)/dev.crt
 KEY_FILE  := $(CERT_DIR)/dev.key
@@ -38,7 +44,7 @@ endef
         project-lint project-phpstan project-phpcs \
         project-rector-check project-rector-fix \
         project-csfixer-check project-csfixer-fix \
-        project-code-review project-tests \
+        project-code-review project-tests project-http-flows project-ide-helper \
         queue-logs queue-restart
 
 ##@ General
@@ -130,6 +136,7 @@ show-config: ## Print URLs and DB credentials (port info comes from `docker comp
 	printf "  API (HTTPS):      https://localhost:%s/api/v1/status  (self-signed cert; browser warning is expected)\n" "$$WEB_TLS"; \
 	printf "  Adminer:          http://localhost:%s/?server=mariadb&username=%s&db=%s  (password: %s)\n" "$$ADM" "$$DB_USER_" "$$DB_NAME_" "$$DB_PASS_"; \
 	printf "  Mailpit UI:       http://localhost:%s\n" "$$MAIL"; \
+	printf "  API docs:         http://localhost:%s/docs/  (login with a superadmin or api-doc-viewer account)\n" "$$WEB"; \
 	printf "\n\033[1;32mDatabase (from host):\033[0m\n"; \
 	printf "  Host:             127.0.0.1\n"; \
 	printf "  Port:             %s\n" "$$DB"; \
@@ -225,9 +232,21 @@ project-code-review: ## Full pre-commit gate: runs every check target, labels ea
 
 ##@ Testing
 
-project-tests: ## Run the whole PHPUnit suite against the test database
+project-tests: ## Run the PHPUnit suite against the test database; one class or method with FILTER=name
 	$(APP) php artisan config:clear
-	$(APP) vendor/bin/phpunit
+	$(APP) vendor/bin/phpunit $(if $(FILTER),--filter '$(FILTER)')
+
+project-http-flows: ## Run the http/flows/*.http requests against the running stack (needs the demo users); one flow with FLOW=name
+	@failed=""; \
+	for file in $(if $(FLOW),http/flows/$(FLOW).http,http/flows/*.http); do \
+		$(STEP) "HTTP flow: $$(basename $$file .http)"; echo; \
+		$(HTTP_CLIENT) "flows/$$(basename $$file)" || failed=1; \
+	done; \
+	if [ -n "$$failed" ]; then $(WARNING) "HTTP flows failed - see sections above"; exit 1; fi; \
+	$(DONE) "HTTP flows passed"
+
+project-ide-helper: ## Regenerate _ide_helper_models.php and the @mixin docblocks (run after every migration or new model)
+	$(APP) php artisan ide-helper:models --write-mixin --dir='app/*/Model' --no-interaction
 
 ##@ Queue
 

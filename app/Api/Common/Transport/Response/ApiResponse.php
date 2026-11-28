@@ -15,9 +15,9 @@ readonly class ApiResponse implements \JsonSerializable
     ) {
     }
 
-    public static function ok(mixed $data): self
+    public static function ok(mixed $data, ?ApiResponsePagination $pagination = null): self
     {
-        return new self($data, null, new ApiResponseMetadata(ApiStatus::Ok));
+        return new self($data, null, new ApiResponseMetadata(ApiStatus::Ok, $pagination));
     }
 
     public static function error(ApiResponseError $error): self

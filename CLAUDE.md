@@ -2,7 +2,8 @@
 
 Larajets: a multi-company project management application (projects,
 tasks, time tracking). REST API only for now, on Laravel 13 / PHP 8.6 /
-MariaDB 13.1; a management UI comes later on top of the same code.
+MariaDB 13.1; a Vue company app and a superadmin admin zone come later
+on top of the same code.
 
 Last full refresh of this file: 2026-11-28. Keep it light: detail
 belongs in `docs/`.
@@ -33,8 +34,12 @@ belongs in `docs/`.
 |---|---|
 | [docs/application.md](docs/application.md) | designing any feature: companies, roles, clients, projects, tasks, time tracking, limits, delete policy |
 | [docs/data-model.md](docs/data-model.md) | adding a model, table or migration |
-| [docs/architecture.md](docs/architecture.md) | placing any class; modules, layers, the API envelope, tests |
+| [docs/architecture.md](docs/architecture.md) | placing any class; modules, layers, services, repositories, transactions, company states and limits |
+| [docs/naming.md](docs/naming.md) | naming or renaming any class, method, route, error code or column |
+| [docs/api.md](docs/api.md) | adding or changing an endpoint; the envelope, the contract, errors, requests and responses |
+| [docs/testing.md](docs/testing.md) | writing, moving or changing a test |
 | [docs/tech-stack.md](docs/tech-stack.md) | adding or upgrading a dependency; the PHP 8.6 tool gaps |
+| [docs/frontend.md](docs/frontend.md) | anything under `frontend/`: the Vue company app (plan, not built yet) |
 | [docs/local-environment.md](docs/local-environment.md) | Docker, ports, Make targets, env files, `.http` flows, the Boost MCP server |
 
 ## Skills
@@ -43,18 +48,24 @@ Repo-local Claude Code skills live in `.claude/skills/`:
 
 - `qa-gate`: running the gate and reading its failures. Use before
   reporting any code change as done.
+- `code-naming`: choosing names and folders; the rename sweep.
+- `api-endpoint`: the build order of an endpoint.
+- `model-and-schema`: a table, migration, model, builder, repository.
+- `writing-tests`: where a test goes and how to prove a refusal or a
+  rollback.
+- `project-review`: reviewing a change or a module, and checking an
+  external review.
 
-The pattern docs and skills (naming, API endpoint, model and schema,
-tests, code review) are written after the first reference entity
-settles the pattern. Until then the reference for conventions is the
-user's neo project, adapted to Laravel.
+The reference for every pattern is the `Client` module with its API
+feature and tests.
 
 ## Commands
 
 ```bash
 make docker-up             # start containers
 make project-code-review   # full QA gate (run before "done")
-make project-tests         # PHPUnit only
+make project-tests         # PHPUnit only (FILTER=name for one class)
+make project-http-flows    # .http flows against the running stack
 make show-config           # URLs + DB credentials
 ```
 

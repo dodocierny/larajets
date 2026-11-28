@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Api\V1\Status\Controller;
 
+use App\Api\Common\Controller\BaseApiController;
 use App\Api\Common\Transport\Response\ApiResponseFactory;
 use App\Api\V1\Status\Response\StatusResponse;
 use Illuminate\Container\Attributes\Config;
 use Illuminate\Http\JsonResponse;
 
-readonly class StatusController
+readonly class StatusController extends BaseApiController
 {
     public function __construct(
         private ApiResponseFactory $responseFactory,

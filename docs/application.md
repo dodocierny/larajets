@@ -13,6 +13,10 @@ users, clients, projects, tasks and tracked time.
 - The **superadmin** runs the application: registers companies,
   creates each company's first admin, sets company limits and states,
   and sees everything. There is no public sign-up.
+- The **system user** stands for the application itself. It is
+  recorded as the author of whatever happens without a logged-in
+  user (console commands, queue jobs, migrations, the seeder). It has
+  the superadmin's rights, cannot log in and is shown nowhere.
 - A **company** is a closed space. Its users, clients, projects, tasks
   and time entries belong to it and are never visible to another
   company.
@@ -28,7 +32,17 @@ users, clients, projects, tasks and tracked time.
 - Only logged-in users use the application. There is no guest or
   client login.
 - A user who leaves is deactivated, never deleted, so their tasks,
-  comments and time entries stay in the history.
+  comments and time entries stay in the history. Deactivating a user
+  ends all their logins at once.
+- A company admin creates the users of the company and changes their
+  name, company roles and active flag. A user has at least one
+  company role. The e-mail cannot be changed.
+- A company admin cannot deactivate themselves or drop their own
+  company admin role.
+- Every user of a company sees the list of its users.
+- A user changes their own language and password. Changing the
+  password needs the current one and ends the user's logins on all
+  other devices.
 
 ## Roles
 
@@ -42,6 +56,11 @@ hold several.
 | Company admin | manage users and company settings; see and manage every project of the company |
 | Project creator | create projects; becomes Project manager of each one created |
 | User | nothing by default; works only in projects where they are a member |
+| API doc viewer | read the API documentation at `/docs/`; nothing else. Without this role a user cannot see it, whatever other roles they hold |
+
+A company admin assigns company roles to the users of their company.
+The superadmin can assign them to any company user, and always sees
+the API documentation.
 
 **Project roles** say what a user may do in one project. They are set
 in the project's member list, one role per user per project.
@@ -64,6 +83,9 @@ in the project's member list, one role per user per project.
   person, e-mail, phone, note, and an active flag.
 - A project has one optional client. A project without a client is an
   internal project.
+- The company admin and the project creator create and change
+  clients. Every user of the company can read them.
+- A client is never deleted; it is made inactive.
 
 ## Projects
 
@@ -120,9 +142,15 @@ in the project's member list, one role per user per project.
   empty limit means unlimited.
 - When a limit is reached, creating is refused with a clear message.
   Existing data is never touched.
+- The user limit counts active users only; deactivated users stay in
+  the history and do not use it up. Reactivating a user is checked
+  against the limit like creating one.
 - A **read-only** company can log in and see everything but cannot
-  create or change anything.
-- A **deactivated** company cannot log in.
+  create or change anything. A user's own account is not company
+  data: logging in and out, the own password and the own language
+  still work.
+- A **deactivated** company cannot log in, and the tokens its users
+  already hold stop working at once.
 
 ## Deleting data
 
@@ -144,7 +172,17 @@ Content that users type is not translated.
 - Version 1 is a REST API for external clients under `/api/v1`. A
   caller authenticates with a token that belongs to one user and acts
   with exactly that user's company and roles.
-- A management UI is planned later on top of the same code.
+- **The API is for companies only.** It has no superadmin endpoint
+  and its responses never carry superadmin-only data (whether a user
+  is a superadmin, whether a company is deactivated, another
+  company's id).
+- **The admin zone** is where the superadmin works: registering
+  companies, changing any user's roles, limits and states. It comes
+  later as a separate server-rendered interface in this application,
+  with its own controllers calling the same services as the API. Its
+  technology is open; a CRUD generator in the style of Filament is
+  not wanted. Until it exists, the superadmin's service methods are reached
+  only by the demo seeder and the tests.
 
 ## Not in version 1
 
