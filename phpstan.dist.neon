@@ -1,0 +1,26 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - vendor/phpstan/phpstan-phpunit/extension.neon
+    - vendor/phpstan/phpstan-phpunit/rules.neon
+
+parameters:
+    level: 9
+    paths:
+        - app/
+        - bootstrap/app.php
+        - database/
+        - routes/
+        - tests/
+    exceptions:
+        check:
+            missingCheckedExceptionInThrows: true
+            tooWideThrowType: true
+        checkedExceptionRegexes:
+            - '#^App\\#'
+        uncheckedExceptionClasses:
+            - LogicException
+    ignoreErrors:
+        -
+            identifier: missingType.checkedException
+            path: tests/*
+            reportUnmatched: false

@@ -1,0 +1,14 @@
+# Public status endpoint: no auth. Answers the application name in the
+# envelope; use it to check that the stack is up.
+
+### Read the application status
+# @name status
+GET {{host}}/api/v1/status
+
+> {%
+    client.test("status readable", function () {
+        client.assert(response.status === 200, "expected 200, got " + response.status);
+        client.assert(response.body.metadata.status === "ok", "expected metadata.status ok, got " + response.body.metadata.status);
+        client.assert(response.body.data.application.length > 0, "expected an application name");
+    });
+%}

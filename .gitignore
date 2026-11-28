@@ -1,0 +1,27 @@
+*.log
+.DS_Store
+.env
+.env.backup
+.env.production
+/.idea
+/.vscode
+/.zed
+/auth.json
+/public/storage
+/storage/*.key
+/storage/pail
+/vendor
+
+/phpunit.xml
+/.phpunit.cache
+/coverage
+/.php-cs-fixer.php
+/.php-cs-fixer.cache
+
+# Local per-developer compose overrides (Docker Compose auto-loads it if present).
+/compose.override.yaml
+
+# Per-developer secrets for the .http request files.
+/http/http-client.private.env.json
+
+.claude/settings.local.json
